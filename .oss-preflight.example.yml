@@ -1,0 +1,15 @@
+# .oss-preflight.yml — 项目级配置示例
+mode: standard          # quick / standard / strict
+exclude:
+  - node_modules
+  - vendor
+  - dist
+  - "*.min.js"
+internal_domains:       # 你公司的内网域名后缀
+  - mycompany.internal
+  - mc.local
+allowed_emails:         # 允许出现在 package.json author 等位置的邮箱
+  - oss-team@mycompany.com
+skip_layers:            # 跳过的扫描层
+  # - history
+scan_tests: false       # 是否扫描测试目录
