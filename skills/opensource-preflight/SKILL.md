@@ -1,167 +1,13 @@
-# OSS Preflight 实现计划
-
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
-**目标：** 实现一个可发布到 skills.sh 的综合性开源发布前扫描 skill，覆盖密钥、PII、内部引用、许可证、规范文件、git 历史 6 层扫描。
-
-**架构：** 单一 SKILL.md 文件，内含 6 层扫描指令，Claude 按层执行扫描并汇总报告。混合模式——优先调用外部工具（gitleaks/trufflehog），无工具时用 grep/glob 原生扫描。
-
-**技术栈：** Claude Code skill（SKILL.md）、grep/glob 正则扫描、bash 命令、可选外部工具集成
-
 ---
-
-## 文件结构
-
-```
-opensource-preflight/
-├── skills/
-│   └── oss-preflight/
-│       └── SKILL.md          ← 主 skill 文件（唯一必须）
-├── README.md                  ← GitHub 仓库说明
-├── LICENSE                    ← MIT 许可证
-├── .oss-preflight.example.yml ← 配置文件示例
-└── docs/
-    └── superpowers/
-        ├── specs/             ← 设计规格（已有）
-        └── plans/             ← 实现计划（本文件）
-```
-
----
-
-### Task 1：创建项目骨架和 README
-
-**Files:**
-- Create: `README.md`
-- Create: `LICENSE`
-- Create: `.oss-preflight.example.yml`
-- Create: `skills/oss-preflight/SKILL.md`（空骨架）
-
-- [ ] **Step 1: 创建 README.md**
-
-```markdown
-# opensource-preflight
-
-开源发布前的综合飞行检查。一次扫描覆盖 6 个维度：密钥泄露、个人信息、内部引用、许可证合规、开源规范文件、Git 历史。
-
-## 安装
-
-\`\`\`bash
-npx skills add <owner>/opensource-preflight@oss-preflight -g -y
-\`\`\`
-
-## 使用
-
-在 Claude Code 中调用：
-
-\`\`\`
-/oss-preflight
-/oss-preflight --mode quick
-/oss-preflight --mode strict
-\`\`\`
-
-## 扫描层
-
-| 层 | 内容 | quick | standard | strict |
-|----|------|-------|----------|--------|
-| 1 | 密钥与凭证 | ✓ | ✓ | ✓ |
-| 2 | 个人信息（PII） | ✓ | ✓ | ✓ |
-| 3 | 内部引用 | ✓ | ✓ | ✓ |
-| 4 | 许可证合规 | ✗ | ✓ | ✓ |
-| 5 | 开源规范文件 | ✗ | ✓ | ✓ |
-| 6 | Git 历史 | ✗ | 最近50次 | 全部 |
-
-## 配置
-
-在项目根目录创建 `.oss-preflight.yml`，参见 `.oss-preflight.example.yml`。
-
-## 许可证
-
-MIT
-```
-
-- [ ] **Step 2: 创建 MIT LICENSE 文件**
-
-```
-MIT License
-
-Copyright (c) 2026 opensource-preflight contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-- [ ] **Step 3: 创建配置文件示例**
-
-```yaml
-# .oss-preflight.yml — 项目级配置示例
-mode: standard          # quick / standard / strict
-exclude:
-  - node_modules
-  - vendor
-  - dist
-  - "*.min.js"
-internal_domains:       # 你公司的内网域名后缀
-  - mycompany.internal
-  - mc.local
-allowed_emails:         # 允许出现在 package.json author 等位置的邮箱
-  - oss-team@mycompany.com
-skip_layers:            # 跳过的扫描层
-  # - history
-scan_tests: false       # 是否扫描测试目录
-```
-
-- [ ] **Step 4: 创建 SKILL.md 空骨架**
-
-```markdown
----
-name: oss-preflight
+name: opensource-preflight
 description: 开源发布前综合扫描——一次调用检测密钥泄露、个人信息、内部引用、许可证合规、规范文件缺失和 Git 历史泄露，输出结构化报告并给出修复建议。
 ---
 
 # OSS Preflight — 开源发布前飞行检查
 
-（后续 Task 填充内容）
-```
-
-- [ ] **Step 5: 提交**
-
-```bash
-git add README.md LICENSE .oss-preflight.example.yml skills/oss-preflight/SKILL.md
-git commit -m "feat: 项目骨架——README、LICENSE、配置示例、skill 空骨架"
-```
-
----
-
-### Task 2：SKILL.md — 头部、参数解析和执行流程框架
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`
-
-- [ ] **Step 1: 写入 skill 头部和触发说明**
-
-在 SKILL.md 的 frontmatter 之后写入：
-
-```markdown
-# OSS Preflight — 开源发布前飞行检查
-
 ## 何时使用
 
-当用户准备将代码仓库开源发布，或要求进行开源前检查/安全扫描/合规检查时触发此 skill。
+当用户准备将代码仓库开源发布，或要求进行开源前检查、安全扫描、合规检查时触发此 skill。
 
 ## 参数
 
@@ -173,13 +19,13 @@ git commit -m "feat: 项目骨架——README、LICENSE、配置示例、skill �
 
 ## 执行流程
 
-1. 读取项目根目录的 `.oss-preflight.yml` 配置（如有）
+1. 读取项目根目录的 `.opensource-preflight.yml` 配置（如有）
 2. 确定扫描模式（参数 > 配置文件 > 默认 standard）
 3. 检测外部工具可用性（gitleaks、trufflehog）
 4. 按模式并行执行各扫描层
 5. 汇总所有发现，去重，按严重等级排序
 6. 输出终端摘要
-7. 生成完整报告文件 `oss-preflight-report.md`
+7. 生成完整报告文件 `opensource-preflight-report.md`
 8. 针对 CRITICAL/HIGH 问题给出具体修复建议，询问是否自动修复
 
 ## 严重等级
@@ -190,25 +36,7 @@ git commit -m "feat: 项目骨架——README、LICENSE、配置示例、skill �
 | HIGH | 强烈建议修复 | ⚠ 需审查 |
 | MEDIUM | 建议修复 | ✓ 就绪（附建议） |
 | LOW | 可选优化 | ✓ 就绪 |
-```
 
-- [ ] **Step 2: 提交**
-
-```bash
-git add skills/oss-preflight/SKILL.md
-git commit -m "feat(skill): 头部、参数、执行流程框架"
-```
-
----
-
-### Task 3：SKILL.md — 第 1 层密钥与凭证扫描
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`
-
-- [ ] **Step 1: 追加第 1 层扫描指令**
-
-```markdown
 ---
 
 ## 第 1 层：密钥与凭证扫描
@@ -218,22 +46,22 @@ git commit -m "feat(skill): 头部、参数、执行流程框架"
 ### 工具检测
 
 先运行以下命令检测外部工具：
-\`\`\`bash
+```bash
 which gitleaks 2>/dev/null && echo "GITLEAKS_AVAILABLE=true"
 which trufflehog 2>/dev/null && echo "TRUFFLEHOG_AVAILABLE=true"
-\`\`\`
+```
 
 ### 策略 A：有外部工具
 
 如果 gitleaks 可用：
-\`\`\`bash
+```bash
 gitleaks detect --source . --no-git --report-format json --report-path /tmp/gitleaks-report.json
-\`\`\`
+```
 
 如果 trufflehog 可用（作为补充）：
-\`\`\`bash
+```bash
 trufflehog filesystem . --json > /tmp/trufflehog-report.json
-\`\`\`
+```
 
 解析 JSON 报告，提取：文件路径、行号、规则名称、匹配内容（脱敏显示前4后4字符）。
 
@@ -267,28 +95,10 @@ trufflehog filesystem . --json > /tmp/trufflehog-report.json
 ### 输出格式
 
 每个发现记录为：
-\`\`\`
+```
 {layer: 1, severity: "CRITICAL", category: "密钥", file: "path", line: N, summary: "AWS Access Key 泄露", detail: "AKIA****XXXX", fix: "移至环境变量，添加到 .gitignore"}
-\`\`\`
 ```
 
-- [ ] **Step 2: 提交**
-
-```bash
-git add skills/oss-preflight/SKILL.md
-git commit -m "feat(skill): 第1层——密钥与凭证扫描"
-```
-
----
-
-### Task 4：SKILL.md — 第 2 层个人信息扫描
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`
-
-- [ ] **Step 1: 追加第 2 层扫描指令**
-
-```markdown
 ---
 
 ## 第 2 层：个人信息（PII）扫描
@@ -334,28 +144,10 @@ git commit -m "feat(skill): 第1层——密钥与凭证扫描"
 
 ### 输出格式
 
-\`\`\`
+```
 {layer: 2, severity: "HIGH", category: "PII", file: "path", line: N, summary: "真实手机号", detail: "138****1234", fix: "替换为假数据或移至环境配置"}
-\`\`\`
 ```
 
-- [ ] **Step 2: 提交**
-
-```bash
-git add skills/oss-preflight/SKILL.md
-git commit -m "feat(skill): 第2层——个人信息扫描"
-```
-
----
-
-### Task 5：SKILL.md — 第 3 层内部引用扫描
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`
-
-- [ ] **Step 1: 追加第 3 层扫描指令**
-
-```markdown
 ---
 
 ## 第 3 层：内部引用扫描
@@ -376,7 +168,7 @@ git commit -m "feat(skill): 第2层——个人信息扫描"
 
 ### 配置增强
 
-如果 `.oss-preflight.yml` 中定义了 `internal_domains`，额外匹配：
+如果 `.opensource-preflight.yml` 中定义了 `internal_domains`，额外匹配：
 - 精确匹配用户声明的域名后缀
 - 匹配含这些域名的完整 URL
 
@@ -389,28 +181,10 @@ git commit -m "feat(skill): 第2层——个人信息扫描"
 
 ### 输出格式
 
-\`\`\`
+```
 {layer: 3, severity: "HIGH", category: "内部引用", file: "path", line: N, summary: "内网域名泄露", detail: "api.mycompany.internal", fix: "替换为环境变量或配置文件，从代码中移除硬编码"}
-\`\`\`
 ```
 
-- [ ] **Step 2: 提交**
-
-```bash
-git add skills/oss-preflight/SKILL.md
-git commit -m "feat(skill): 第3层——内部引用扫描"
-```
-
----
-
-### Task 6：SKILL.md — 第 4 层许可证合规
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`
-
-- [ ] **Step 1: 追加第 4 层扫描指令**
-
-```markdown
 ---
 
 ## 第 4 层：许可证与法律合规
@@ -443,22 +217,21 @@ git commit -m "feat(skill): 第3层——内部引用扫描"
 #### 4.3 依赖 license 兼容性
 
 **Node 项目：**
-\`\`\`bash
-# 如果有 npx 可用
+```bash
 npx license-checker --json --production > /tmp/licenses.json 2>/dev/null
-\`\`\`
+```
 如果命令不可用，读取 `node_modules/*/package.json` 的 license 字段（仅扫描直接依赖）。
 
 **Python 项目：**
-\`\`\`bash
+```bash
 pip-licenses --format=json > /tmp/licenses.json 2>/dev/null
-\`\`\`
+```
 如果命令不可用，从 `requirements.txt` 列出依赖名，逐个检查已知 license。
 
 **Rust 项目：**
-\`\`\`bash
+```bash
 cargo-license --json > /tmp/licenses.json 2>/dev/null
-\`\`\`
+```
 
 **兼容性判定矩阵：**
 
@@ -483,28 +256,10 @@ cargo-license --json > /tmp/licenses.json 2>/dev/null
 
 ### 输出格式
 
-\`\`\`
+```
 {layer: 4, severity: "HIGH", category: "许可证", file: "package.json", line: null, summary: "依赖 license 不兼容", detail: "lodash-gpl (GPL-3.0) 与项目 MIT 不兼容", fix: "寻找替代包或更换项目 license"}
-\`\`\`
 ```
 
-- [ ] **Step 2: 提交**
-
-```bash
-git add skills/oss-preflight/SKILL.md
-git commit -m "feat(skill): 第4层——许可证与法律合规"
-```
-
----
-
-### Task 7：SKILL.md — 第 5 层开源规范文件
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`
-
-- [ ] **Step 1: 追加第 5 层扫描指令**
-
-```markdown
 ---
 
 ## 第 5 层：开源规范文件
@@ -551,7 +306,7 @@ git commit -m "feat(skill): 第4层——许可证与法律合规"
 | `*.py` | `__pycache__/`、`*.pyc`、`.venv/`、`.env*` |
 | `*.rs` | `target/`、`.env*` |
 | `*.go` | `vendor/`（如使用）、`.env*` |
-| 通用 | `.DS_Store`、`Thumbs.db`、`*.log`、`.idea/`、`.vscode/`（settings）|
+| 通用 | `.DS_Store`、`Thumbs.db`、`*.log`、`.idea/`、`.vscode/`（settings） |
 
 缺少条目 → LOW（建议添加）
 
@@ -564,28 +319,10 @@ git commit -m "feat(skill): 第4层——许可证与法律合规"
 
 ### 输出格式
 
-\`\`\`
+```
 {layer: 5, severity: "MEDIUM", category: "规范", file: "README.md", line: null, summary: "README 缺少安装说明", detail: "未找到 install/setup 相关段落", fix: "添加 ## 安装 段落，说明如何安装和运行项目"}
-\`\`\`
 ```
 
-- [ ] **Step 2: 提交**
-
-```bash
-git add skills/oss-preflight/SKILL.md
-git commit -m "feat(skill): 第5层——开源规范文件"
-```
-
----
-
-### Task 8：SKILL.md — 第 6 层 Git 历史扫描
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`
-
-- [ ] **Step 1: 追加第 6 层扫描指令**
-
-```markdown
 ---
 
 ## 第 6 层：Git 历史扫描
@@ -595,32 +332,32 @@ git commit -m "feat(skill): 第5层——开源规范文件"
 
 ### 工具检测
 
-\`\`\`bash
+```bash
 which trufflehog 2>/dev/null && echo "TRUFFLEHOG_AVAILABLE=true"
 which gitleaks 2>/dev/null && echo "GITLEAKS_AVAILABLE=true"
-\`\`\`
+```
 
 ### 策略 A：有外部工具
 
 如果 trufflehog 可用：
-\`\`\`bash
+```bash
 trufflehog git file://. --only-verified --json > /tmp/trufflehog-history.json
-\`\`\`
+```
 
 如果 gitleaks 可用：
-\`\`\`bash
+```bash
 gitleaks detect --source . --log-opts="--all" --report-format json --report-path /tmp/gitleaks-history.json
-\`\`\`
+```
 
 ### 策略 B：Claude 原生扫描
 
 根据模式确定范围：
-- standard：`--since` 最近 50 次 commit 的时间范围
+- standard：最近 50 次 commit
 - strict：`--all`
 
 执行以下扫描命令：
 
-\`\`\`bash
+```bash
 # 检查被删除的敏感文件
 git log --all --diff-filter=D --name-only --pretty=format:"%H %ai" -- '*.env' '*.env.*' '*.pem' '*.key' '*.p12' '*.pfx' 'credentials.json' '*secret*'
 
@@ -628,21 +365,21 @@ git log --all --diff-filter=D --name-only --pretty=format:"%H %ai" -- '*.env' '*
 git log --all -p -S "AKIA" --pretty=format:"COMMIT:%H DATE:%ai" | head -200
 git log --all -p -S "BEGIN RSA PRIVATE KEY" --pretty=format:"COMMIT:%H DATE:%ai" | head -200
 git log --all -p -S "password" --pretty=format:"COMMIT:%H DATE:%ai" -- '*.env' '*.yml' '*.yaml' '*.json' '*.toml' | head -200
-\`\`\`
+```
 
 ### 作者邮箱检查
 
-\`\`\`bash
+```bash
 git log --all --format="%ae" | sort -u
-\`\`\`
+```
 
 检查是否有内部邮箱（匹配 `internal_domains` 配置，或通用模式如含 `corp`、`internal` 的域名）→ MEDIUM
 
 ### 大文件历史检查（strict 模式）
 
-\`\`\`bash
+```bash
 git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize) %(rest)' | awk '/^blob/ && $3 > 10485760 {print $3, $4}'
-\`\`\`
+```
 
 发现 >10MB 文件 → LOW
 
@@ -651,56 +388,38 @@ git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objec
 对历史泄露问题，给出具体修复命令：
 
 **清理敏感文件历史：**
-\`\`\`bash
+```bash
 # 推荐：git-filter-repo（需 pip install git-filter-repo）
 git filter-repo --path <敏感文件路径> --invert-paths
 
 # 备选：BFG Repo-Cleaner
 bfg --delete-files <文件名> .
 git reflog expire --expire=now --all && git gc --prune=now
-\`\`\`
+```
 
 **重写作者邮箱：**
-\`\`\`bash
+```bash
 # 创建 mailmap 文件
 echo "New Name <public@email.com> Old Name <internal@corp.com>" > .mailmap
 git filter-repo --mailmap .mailmap
-\`\`\`
+```
 
 **全新开源（从内部 repo 迁移）：**
-\`\`\`bash
+```bash
 # 压缩为干净的 initial commit
 git checkout --orphan clean-main
 git add -A
 git commit -m "Initial open-source release"
 git branch -D main
 git branch -m main
-\`\`\`
+```
 
 ### 输出格式
 
-\`\`\`
+```
 {layer: 6, severity: "CRITICAL", category: "历史", file: null, line: null, summary: "历史 commit 中发现 AWS 密钥", detail: "commit a3f2c1d (2025-03-14) 曾包含 AKIA****XXXX", fix: "使用 git-filter-repo 清理历史，或 squash 为干净的 initial commit"}
-\`\`\`
 ```
 
-- [ ] **Step 2: 提交**
-
-```bash
-git add skills/oss-preflight/SKILL.md
-git commit -m "feat(skill): 第6层——Git历史扫描"
-```
-
----
-
-### Task 9：SKILL.md — 报告输出和修复建议模块
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`
-
-- [ ] **Step 1: 追加报告输出模板**
-
-```markdown
 ---
 
 ## 报告输出
@@ -709,7 +428,7 @@ git commit -m "feat(skill): 第6层——Git历史扫描"
 
 扫描完成后，按以下格式输出终端摘要：
 
-\`\`\`
+```
 ═══════════════════════════════════════════════
   OSS Preflight 扫描报告 — 模式: {mode}
 ═══════════════════════════════════════════════
@@ -727,11 +446,15 @@ git commit -m "feat(skill): 第6层——Git历史扫描"
   [{category}] {file}:{line} — {summary}
   ...
 
+─── MEDIUM ─────────────────────────────────────
+  [{category}] {file}:{line} — {summary}
+  ...
+
 ═══════════════════════════════════════════════
   结论: {verdict}
-  完整报告: ./oss-preflight-report.md
+  完整报告: ./opensource-preflight-report.md
 ═══════════════════════════════════════════════
-\`\`\`
+```
 
 ### 结论判定
 
@@ -742,9 +465,9 @@ git commit -m "feat(skill): 第6层——Git历史扫描"
 
 ### 完整报告文件
 
-将完整报告写入项目根目录 `oss-preflight-report.md`，结构如下：
+将完整报告写入项目根目录 `opensource-preflight-report.md`，结构如下：
 
-\`\`\`markdown
+```markdown
 # OSS Preflight 扫描报告
 
 **扫描时间：** YYYY-MM-DD HH:mm
@@ -771,31 +494,27 @@ git commit -m "feat(skill): 第6层——Git历史扫描"
 （同上表格结构）
 
 ## 第 3 层：内部引用
-...
+（同上表格结构）
 
 ## 第 4 层：许可证合规
-...
+（同上表格结构）
 
 ## 第 5 层：开源规范文件
-...
+（同上表格结构）
 
 ## 第 6 层：Git 历史
-...
+（同上表格结构）
 
 ## 推荐操作
 
 按优先级排列的修复步骤：
 
 1. **[CRITICAL]** 立即移除 `.env.production` 并添加到 .gitignore
-2. **[CRITICAL]** 清理 git 历史中的 AWS 密钥：`git filter-repo --path ...`
+2. **[CRITICAL]** 清理 git 历史中的 AWS 密钥
 3. **[HIGH]** 替换测试数据中的真实手机号为假数据
 ...
-\`\`\`
 ```
 
-- [ ] **Step 2: 追加自动修复建议模块**
-
-```markdown
 ---
 
 ## 修复建议与自动修复
@@ -826,34 +545,7 @@ git commit -m "feat(skill): 第6层——Git历史扫描"
 > "发现 {N} 个可自动修复的问题。是否逐个确认修复？(Y/n)"
 
 如果用户同意，逐个展示修复内容并执行。每次修复后提交一个 commit。
-```
 
-- [ ] **Step 3: 提交**
-
-```bash
-git add skills/oss-preflight/SKILL.md
-git commit -m "feat(skill): 报告输出模板和修复建议模块"
-```
-
----
-
-### Task 10：最终整合、自检和提交
-
-**Files:**
-- Modify: `skills/oss-preflight/SKILL.md`（如需微调）
-
-- [ ] **Step 1: 通读完整 SKILL.md，检查一致性**
-
-确认以下项目无误：
-- frontmatter 的 name 和 description 完整
-- 6 层之间的等级定义无矛盾
-- 模式对比表与各层 "模式要求" 一致
-- 正则模式无语法错误
-- 输出格式字段统一
-
-- [ ] **Step 2: 在 SKILL.md 末尾补充模式对比总表**
-
-```markdown
 ---
 
 ## 附录：模式对比
@@ -866,29 +558,3 @@ git commit -m "feat(skill): 报告输出模板和修复建议模块"
 | 4. 许可证合规 | ✗ | ✓ | ✓（含兼容性矩阵） |
 | 5. 开源规范 | ✗ | ✓ | ✓（含全部可选文件） |
 | 6. Git 历史 | ✗ | 最近 50 次 commit | 全部历史 |
-```
-
-- [ ] **Step 3: 最终提交**
-
-```bash
-git add -A
-git commit -m "feat: oss-preflight skill 完整实现"
-```
-
-- [ ] **Step 4: 验证 skill 结构**
-
-```bash
-# 确认文件结构正确
-ls -la skills/oss-preflight/SKILL.md
-# 确认 frontmatter 格式
-head -5 skills/oss-preflight/SKILL.md
-```
-
----
-
-## 后续步骤（不在本计划范围内）
-
-1. 创建 GitHub 仓库并推送
-2. 通过 `npx skills add <owner>/opensource-preflight@oss-preflight` 测试安装
-3. 在实际项目上运行 `/oss-preflight` 验证效果
-4. 提交到 skills.sh 目录

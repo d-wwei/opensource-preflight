@@ -5,7 +5,7 @@
 ## 安装
 
 ```bash
-npx skills add <owner>/opensource-preflight@oss-preflight -g -y
+npx skills add <owner>/opensource-preflight@opensource-preflight -g -y
 ```
 
 ## 使用
@@ -13,9 +13,9 @@ npx skills add <owner>/opensource-preflight@oss-preflight -g -y
 在 Claude Code 中调用：
 
 ```
-/oss-preflight
-/oss-preflight --mode quick
-/oss-preflight --mode strict
+/opensource-preflight
+/opensource-preflight --mode quick
+/opensource-preflight --mode strict
 ```
 
 ## 扫描层
@@ -31,7 +31,7 @@ npx skills add <owner>/opensource-preflight@oss-preflight -g -y
 
 ## 配置
 
-在项目根目录创建 `.oss-preflight.yml`，参见 `.oss-preflight.example.yml`。
+在项目根目录创建 `.opensource-preflight.yml`，参见 `.opensource-preflight.example.yml`。
 
 ## 许可证
 

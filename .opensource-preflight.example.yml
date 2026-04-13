@@ -1,4 +1,4 @@
-# .oss-preflight.yml — 项目级配置示例
+# .opensource-preflight.yml — 项目级配置示例
 mode: standard          # quick / standard / strict
 exclude:
   - node_modules

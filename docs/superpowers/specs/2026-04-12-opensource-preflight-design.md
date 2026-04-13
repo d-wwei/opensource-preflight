@@ -4,8 +4,8 @@
 
 一个综合性的 Claude Code skill，用于开源发布前的全面扫描。一次调用即可检测密钥泄露、个人信息、内部引用、许可证问题、缺失的规范文件以及 git 历史泄露。
 
-**名称**：`oss-preflight`  
-**触发方式**：`/oss-preflight` 或在准备开源发布时手动调用  
+**名称**：`opensource-preflight`  
+**触发方式**：`/opensource-preflight` 或在准备开源发布时手动调用  
 **目标用户**：准备将代码公开发布的个人开发者和团队  
 **发布方式**：发布到 skills.sh 生态  
 
@@ -261,7 +261,7 @@ git log --all -p -S "AKIA"
 
 ═══════════════════════════════════════════════
   结论: ✗ 未就绪 — 不可开源发布
-  完整报告: ./oss-preflight-report.md
+  完整报告: ./opensource-preflight-report.md
 ═══════════════════════════════════════════════
 ```
 
@@ -271,7 +271,7 @@ git log --all -p -S "AKIA"
 - 无 CRITICAL 但有 HIGH → `⚠ 需审查`
 - 仅 MEDIUM/LOW → `✓ 就绪（附建议）`
 
-### 完整报告文件（`oss-preflight-report.md`）
+### 完整报告文件（`opensource-preflight-report.md`）
 
 ```markdown
 # OSS Preflight 扫描报告
@@ -289,7 +289,7 @@ git log --all -p -S "AKIA"
 
 ---
 
-## 配置文件（`.oss-preflight.yml`）
+## 配置文件（`.opensource-preflight.yml`）
 
 可选的项目级配置：
 
