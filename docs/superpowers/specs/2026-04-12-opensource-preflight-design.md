@@ -1,4 +1,4 @@
-# OSS Preflight — 设计规格
+# Opensource Preflight — 设计规格
 
 ## 概述
 
@@ -241,7 +241,7 @@ git log --all -p -S "AKIA"
 
 ```
 ═══════════════════════════════════════════════
-  OSS Preflight 扫描报告 — 模式: standard
+  Opensource Preflight 扫描报告 — 模式: standard
 ═══════════════════════════════════════════════
 
   CRITICAL  3 个问题（必须修复才能开源）
@@ -274,7 +274,7 @@ git log --all -p -S "AKIA"
 ### 完整报告文件（`opensource-preflight-report.md`）
 
 ```markdown
-# OSS Preflight 扫描报告
+# Opensource Preflight 扫描报告
 - 日期 / 模式 / 路径 / 结论
 
 ## 摘要表格

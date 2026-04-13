@@ -3,7 +3,7 @@ name: opensource-preflight
 description: 开源发布前综合扫描——一次调用检测密钥泄露、个人信息、内部引用、许可证合规、规范文件缺失和 Git 历史泄露，输出结构化报告并给出修复建议。
 ---
 
-# OSS Preflight — 开源发布前飞行检查
+# Opensource Preflight — 开源发布前飞行检查
 
 ## 何时使用
 
@@ -430,7 +430,7 @@ git branch -m main
 
 ```
 ═══════════════════════════════════════════════
-  OSS Preflight 扫描报告 — 模式: {mode}
+  Opensource Preflight 扫描报告 — 模式: {mode}
 ═══════════════════════════════════════════════
 
   CRITICAL  {n} 个问题（必须修复才能开源）
@@ -468,7 +468,7 @@ git branch -m main
 将完整报告写入项目根目录 `opensource-preflight-report.md`，结构如下：
 
 ```markdown
-# OSS Preflight 扫描报告
+# Opensource Preflight 扫描报告
 
 **扫描时间：** YYYY-MM-DD HH:mm
 **扫描模式：** {mode}

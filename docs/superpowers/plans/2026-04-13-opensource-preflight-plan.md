@@ -1,4 +1,4 @@
-# OSS Preflight 实现计划
+# Opensource Preflight 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -133,7 +133,7 @@ name: opensource-preflight
 description: 开源发布前综合扫描——一次调用检测密钥泄露、个人信息、内部引用、许可证合规、规范文件缺失和 Git 历史泄露，输出结构化报告并给出修复建议。
 ---
 
-# OSS Preflight — 开源发布前飞行检查
+# Opensource Preflight — 开源发布前飞行检查
 
 （后续 Task 填充内容）
 ```
@@ -157,7 +157,7 @@ git commit -m "feat: 项目骨架——README、LICENSE、配置示例、skill �
 在 SKILL.md 的 frontmatter 之后写入：
 
 ```markdown
-# OSS Preflight — 开源发布前飞行检查
+# Opensource Preflight — 开源发布前飞行检查
 
 ## 何时使用
 
@@ -711,7 +711,7 @@ git commit -m "feat(skill): 第6层——Git历史扫描"
 
 \`\`\`
 ═══════════════════════════════════════════════
-  OSS Preflight 扫描报告 — 模式: {mode}
+  Opensource Preflight 扫描报告 — 模式: {mode}
 ═══════════════════════════════════════════════
 
   CRITICAL  {n} 个问题（必须修复才能开源）
@@ -745,7 +745,7 @@ git commit -m "feat(skill): 第6层——Git历史扫描"
 将完整报告写入项目根目录 `opensource-preflight-report.md`，结构如下：
 
 \`\`\`markdown
-# OSS Preflight 扫描报告
+# Opensource Preflight 扫描报告
 
 **扫描时间：** YYYY-MM-DD HH:mm
 **扫描模式：** {mode}
