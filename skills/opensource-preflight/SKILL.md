@@ -83,6 +83,69 @@ trufflehog filesystem . --json > /tmp/trufflehog-report.json
 | 通用密码赋值 | `(password\|passwd\|pwd\|secret)\s*[=:]\s*['"][^'"]{8,}['"]` |
 | 高熵字符串 | 在变量赋值上下文中出现的 40+ 字符 Base64/Hex 串 |
 
+### 策略 C：券商/金融交易账号凭据扫描
+
+针对券商交易账号（富途牛牛 / Futu / moomoo / 富途 OpenAPI / OpenD 等）的专项检测。金融交易凭据一旦泄露直接关联真实资产，风险高于一般 API Key，**所有命中默认 CRITICAL**。
+
+**Stage 1 — 字段名正则快扫（所有模式均使用 `-i` 大小写不敏感，以覆盖 `FUTU_ACCOUNT`、`MooMoo_uid` 等命名变体）：**
+
+| 类别 | 正则模式 |
+|------|----------|
+| Futu/moomoo 登录密码（赋值） | `(login_pwd\|login_password)\s*[=:]\s*['"]?[^\s'"]{4,}` |
+| Futu/moomoo 登录密码（XML/JSON） | `<(login_pwd\|login_password)>[^<]{4,}</` |
+| Futu MD5 密码字段（赋值） | `(login_pwd_md5\|Password_md5\|pwd_md5\|pwdMD5)\s*[=:]\s*['"]?[a-fA-F0-9]{32}` |
+| Futu MD5 密码字段（XML/JSON） | `<(login_pwd_md5\|Password_md5\|pwd_md5\|pwdMD5)>[a-fA-F0-9]{32}</` |
+| 交易解锁密码（赋值） | `(trd_unlock_pwd\|unlock_pwd\|trade_pwd\|trade_password\|trading_password)\s*[=:]\s*['"]?[^\s'"]{4,}` |
+| 交易解锁密码（XML/JSON） | `<(trd_unlock_pwd\|unlock_pwd\|trade_pwd\|trade_password)>[^<]{4,}</` |
+| Futu/moomoo 登录账号（赋值） | `(login_account\|futu_account\|moomoo_account\|futu_uid\|moomoo_uid)\s*[=:]\s*['"]?[^\s'"]{3,}` |
+| Futu/moomoo 登录账号（XML/JSON） | `<(login_account\|futu_account\|moomoo_account\|futu_uid\|moomoo_uid)>[^<]{3,}</` |
+| OpenD CLI 参数 | `-login_(pwd\|pwd_md5\|account)=[^\s]+` |
+| 富途令牌解锁码 | `(token_unlock_pwd\|令牌解锁密码)\s*[=:]\s*['"]?\d{4}` |
+| 关键字+密码上下文 | `(futu\|moomoo\|futunn\|富途\|牛牛\|OpenD).{0,40}(pwd\|password\|密码\|secret)` |
+
+**OpenD 配置文件：** 对文件名匹配 `FutuOpenD\.xml` / `OpenD\.xml` 的文件，整文件扫描是否含上述任一字段。
+
+**关键字词典**（用于触发语义复核、整文件扫描、上下文判定）：
+- 英文：`futu`、`futunn`、`moomoo`、`FutuOpenD`、`OpenD`、`nndc`、`trd_unlock`
+- 中文：`富途`、`富途牛牛`、`牛牛`、`moomoo`、`交易密码`、`登录密码`、`解锁密码`、`动态密码`、`令牌`
+
+### 策略 D：Agent 语义复核
+
+正则无法覆盖自然语言描述的凭据（如 Changelog 中"我的富途账号是 7812345，密码 Abc123"），也容易在文档中产生误报（如"修复交易密码日志泄漏 bug"）。因此对以下场景**强制整文件语义阅读**：
+
+**强制语义扫描的文件（无论是否命中正则）：**
+- `CHANGELOG*`、`CHANGES*`、`HISTORY*`、`RELEASE_NOTES*`、`NOTES*`、`TODO*`
+- `README*`、`docs/**/*.md`、`*.md`（根目录）
+- 文件名或内容含策略 C 关键字词典的任何文件（优先级最高）
+
+**语义判定**（Claude 用 Read 工具读取文件全文，对每个候选回答）：
+
+1. 该处是否在描述一个**真实存在**的凭据值，而非 bug 修复描述、功能说明、文档示例、占位符？
+2. 值是否具有真实凭据的字符分布/熵特征，而非明显假值（`123456`、`password`、`aaaaaa`、`xxx`）？
+3. 上下文是否暗示这是作者自己的账号（第一人称"我的"/"my"、"测试用"、`# mine`、`# real`、注释中透露"别用这个"）？
+
+三项全"是" → `CRITICAL`；仅 (1)(2) 为是 → `HIGH`；任一为"否" → 排除（记录为误报日志，不输出）。
+
+**自然语言识别示例：**
+
+✗ 应识别为泄露：
+- `我的富途账号是 7812345，登录密码 Abc@123456`
+- `测试时用我自己的 moomoo 账号 (user: 789456, pwd: myRealPass!)`
+- `登录 OpenD 时用 -login_pwd=Secret2024 -login_account=100000`
+- `v0.3.0 临时用了我的账号调试，请勿外传`后接配置代码块
+
+✓ 应识别为非泄露：
+- `修复了 login_pwd 明文写入日志的 bug`
+- `新增交易密码强度校验功能`
+- `配置 login_pwd_md5 字段时请使用 32 位小写 hex`（文档说明）
+- `示例：login_account=100000 login_pwd=123456`（官方文档的占位示例）
+
+**输出示例：**
+
+```
+{layer: 1, severity: "CRITICAL", category: "券商凭据", file: "CHANGELOG.md", line: 42, summary: "富途交易账号与密码在 Changelog 中泄露", detail: "account=78****45, pwd=Abc****456 (自然语言形式)", fix: "1) 立即修改富途账号密码和交易解锁密码 2) 从 Changelog 移除该条目 3) 若已 commit 需用 git-filter-repo 清理历史 4) 启用富途令牌 (2FA)"}
+```
+
 ### 误报过滤
 
 对每个匹配结果，检查是否命中以下白名单，命中则排除：
@@ -91,6 +154,8 @@ trufflehog filesystem . --json > /tmp/trufflehog-report.json
 - Stripe 测试密钥：`sk_test_`、`pk_test_`
 - 值完全由重复字符组成（如 `AAAAAAA...`）
 - 在注释中且紧跟 "example" 或 "示例" 字样
+- 富途/moomoo 官方文档占位值：`login_account=100000`、`login_pwd=123456`、`pwd_md5=e10adc3949ba59abbe56e057f20f883e`（"123456" 的 MD5）
+- MD5 值同时出现在明显的 git commit hash 上下文中（40 位 hex 且紧邻 `commit`/`sha`/`hash` 字样） — 注意仅对 40 位排除，32 位 MD5 不排除
 
 ### 输出格式
 
